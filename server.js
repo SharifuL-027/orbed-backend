@@ -13,6 +13,7 @@ const careerRoutes = require('./routes/careerRoutes');
 const contactRoutes = require('./routes/contactRoutes');
 const jobRoutes = require('./routes/jobRoutes');
 const galleryRoutes = require('./routes/galleryRoutes');
+const blogRoutes = require('./routes/blogRoutes')
 
 // --- 🔥 IMPORTANT MIDDLEWARES (Eigulo missing chilo) ---
 app.use(express.json()); // JSON data read korar jonno
@@ -39,6 +40,7 @@ app.use('/api/contact', contactRoutes);
 app.use('/api/uploads', express.static('uploads'));
 app.use('/api/jobs', jobRoutes);
 app.use('/api/gallery', galleryRoutes);
+app.use('/api/blogs', blogRoutes);
 
 // MongoDB Connection & Server Start
 const PORT = process.env.PORT || 5000;
