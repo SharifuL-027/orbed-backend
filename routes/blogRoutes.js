@@ -13,13 +13,16 @@ if (!fs.existsSync(uploadDir)) {
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, uploadDir),
   filename: (req, file, cb) => {
-    cb(null, `blog-${Date.now()}${path.extname(file.originalname)}`);
+    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    cb(null, `blog-${uniqueSuffix}${path.extname(file.originalname)}`);
   },
 });
 
 const upload = multer({
   storage,
-  limits: { fileSize: 10 * 1024 * 1024 },
+  limits: {
+    fileSize: 50 * 1024 * 1024, // 50MB max
+  },
 });
 
 // GET all blogs
@@ -99,6 +102,14 @@ router.delete('/:id', async (req, res) => {
   } catch (error) {
     res.status(500).json({ message: 'Failed to delete blog', error: error.message });
   }
+});
+
+// Multer specific error handler
+router.use((err, req, res, next) => {
+  if (err instanceof multer.MulterError) {
+    return res.status(413).json({ message: `Upload Error: ${err.message}` });
+  }
+  next(err);
 });
 
 module.exports = router;

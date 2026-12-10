@@ -11,18 +11,22 @@ if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
 
-// Multer Storage Config
+// Multer Storage Config (Unique filename for simultaneous multi-uploads)
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, uploadDir),
   filename: (req, file, cb) => {
-    const uniqueName = `gallery-${Date.now()}${path.extname(file.originalname)}`;
+    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    const uniqueName = `gallery-${uniqueSuffix}${path.extname(file.originalname)}`;
     cb(null, uniqueName);
   },
 });
 
 const upload = multer({
   storage,
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB max
+  limits: {
+    fileSize: 50 * 1024 * 1024, // 50MB max per file
+    files: 25,                  // Max 25 files at once
+  },
 });
 
 // GET all gallery items
@@ -35,9 +39,8 @@ router.get('/', async (req, res) => {
   }
 });
 
-// POST upload new gallery image (Admin)
 // POST upload single or multiple gallery images (Admin)
-router.post('/', upload.array('images', 20), async (req, res) => {
+router.post('/', upload.array('images', 25), async (req, res) => {
   try {
     const { title, category, location, isFeatured } = req.body;
     const files = req.files || [];
@@ -49,7 +52,6 @@ router.post('/', upload.array('images', 20), async (req, res) => {
     const featuredFlag = isFeatured === 'true' || isFeatured === true;
 
     const docsToInsert = files.map((file, index) => {
-      // Title na dile file-er original name use korbe; multiple hole numbering korbe
       const cleanFileName = path.parse(file.originalname).name.replace(/[-_]+/g, ' ');
       const itemTitle = title?.trim()
         ? files.length > 1
@@ -90,7 +92,6 @@ router.delete('/:id', async (req, res) => {
     const item = await Gallery.findById(req.params.id);
     if (!item) return res.status(404).json({ message: 'Item not found' });
 
-    // Remove local file if stored in /api/uploads/
     if (item.imageUrl && item.imageUrl.startsWith('/api/uploads/')) {
       const filePath = path.join(uploadDir, path.basename(item.imageUrl));
       if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
@@ -101,6 +102,14 @@ router.delete('/:id', async (req, res) => {
   } catch (error) {
     res.status(500).json({ message: 'Delete failed', error: error.message });
   }
+});
+
+// Multer specific error handler
+router.use((err, req, res, next) => {
+  if (err instanceof multer.MulterError) {
+    return res.status(413).json({ message: `Upload Error: ${err.message}` });
+  }
+  next(err);
 });
 
 module.exports = router;
