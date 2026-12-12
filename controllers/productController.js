@@ -1,9 +1,19 @@
 const Product = require('../models/Product');
 
+// Helper: features array ba stringified JSON parse kora
+const parseFeatures = (features) => {
+  if (!features) return [];
+  try {
+    const parsed = JSON.parse(features);
+    return Array.isArray(parsed) ? parsed : [parsed];
+  } catch (e) {
+    return Array.isArray(features) ? features : [features];
+  }
+};
+
 // GET all products (Public)
 exports.getProducts = async (req, res) => {
   try {
-    // Populate use kora hoyeche jate frontend category er nam dekhte pare
     const products = await Product.find().populate('category', 'name').sort({ createdAt: -1 });
     res.status(200).json(products);
   } catch (error) {
@@ -24,22 +34,17 @@ exports.getProductsByCategory = async (req, res) => {
 // CREATE product (Protected)
 exports.createProduct = async (req, res) => {
   try {
-    // 🔥 price bad diye features add kora holo
     const { name, category, description, stock, features } = req.body;
     
     let imageUrls = [];
-    if (req.files && req.files.length > 0) {
-      imageUrls = req.files.map(file => file.path);
+    if (req.files?.imageUrls && req.files.imageUrls.length > 0) {
+      imageUrls = req.files.imageUrls.map(file => file.path);
     }
 
-    // Frontend theke features array hishebe ba stringified JSON hishebe ashte pare
-    let parsedFeatures = [];
-    if (features) {
-      try {
-        parsedFeatures = JSON.parse(features);
-      } catch (e) {
-        parsedFeatures = Array.isArray(features) ? features : [features];
-      }
+    // Uploaded PDF file path nibe, athoba direct PDF URL paste korle sheta nibe
+    let pdfUrl = req.body.pdfUrl || '';
+    if (req.files?.pdf && req.files.pdf.length > 0) {
+      pdfUrl = req.files.pdf[0].path;
     }
 
     const newProduct = new Product({
@@ -47,8 +52,9 @@ exports.createProduct = async (req, res) => {
       category,
       description,
       stock,
-      features: parsedFeatures, 
-      imageUrls
+      features: parseFeatures(features),
+      imageUrls,
+      pdfUrl
     });
 
     await newProduct.save();
@@ -58,15 +64,26 @@ exports.createProduct = async (req, res) => {
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 };
+
+// UPDATE product (Protected)
 exports.updateProduct = async (req, res) => {
   try {
-    const { name, price, category, description } = req.body;
+    const { name, category, description, stock, features } = req.body;
     
-    const updateData = { name, price, category, description };
+    const updateData = { name, category, description };
+    if (typeof stock !== 'undefined') updateData.stock = stock;
+    if (typeof features !== 'undefined') updateData.features = parseFeatures(features);
 
     // Jodi notun image upload hoy, tahole ager gulo replace kore dibe
-    if (req.files && req.files.length > 0) {
-      updateData.imageUrls = req.files.map(file => file.path);
+    if (req.files?.imageUrls && req.files.imageUrls.length > 0) {
+      updateData.imageUrls = req.files.imageUrls.map(file => file.path);
+    }
+
+    // Jodi notun PDF file upload hoy ba text field theke pdfUrl pathano hoy
+    if (req.files?.pdf && req.files.pdf.length > 0) {
+      updateData.pdfUrl = req.files.pdf[0].path;
+    } else if (typeof req.body.pdfUrl !== 'undefined') {
+      updateData.pdfUrl = req.body.pdfUrl;
     }
 
     const updatedProduct = await Product.findByIdAndUpdate(
@@ -93,6 +110,7 @@ exports.deleteProduct = async (req, res) => {
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 };
+
 // Get Single Product by ID
 exports.getProductById = async (req, res) => {
   try {
