@@ -1,6 +1,7 @@
 const cloudinary = require('cloudinary').v2;
 const { CloudinaryStorage } = require('multer-storage-cloudinary');
 const multer = require('multer');
+const path = require('path');
 
 // Configure Cloudinary
 cloudinary.config({
@@ -9,11 +10,24 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
-// Setup Storage for Multer (Fixed for both Career CVs and Multiple Product Images)
+// Setup Storage for Multer (Product Images, Product Datasheet PDFs & Career CVs)
 const storage = new CloudinaryStorage({
   cloudinary: cloudinary,
   params: async (req, file) => {
-    // 1. Jodi file ta PDF, DOC ba DOCX hoy (Career CV)
+    const cleanBaseName = path.parse(file.originalname).name.replace(/[^a-zA-Z0-9-_]/g, '_');
+    const uniqueId = `${Date.now()}-${Math.round(Math.random() * 1e5)}-${cleanBaseName}`;
+
+    // 1. Product Datasheet PDF (Browser-e direct open howar jonno resource_type: 'auto' + format: 'pdf')
+    if (file.fieldname === 'pdf' && file.mimetype === 'application/pdf') {
+      return {
+        folder: 'orbed-energy/datasheets',
+        resource_type: 'auto',
+        format: 'pdf',
+        public_id: uniqueId,
+      };
+    }
+
+    // 2. Career CV (PDF, DOC ba DOCX)
     if (
       file.mimetype === 'application/pdf' || 
       file.mimetype.includes('officedocument') || 
@@ -22,20 +36,25 @@ const storage = new CloudinaryStorage({
       return {
         folder: 'orbed-energy/cv',
         resource_type: 'raw',
+        public_id: `${uniqueId}${path.extname(file.originalname)}`,
       };
     }
     
-    // 2. Jodi normal chobi (Product Image - single ba multiple) hoy
+    // 3. Product Images (Single ba Multiple)
     return {
       folder: 'orbed-energy/products',
       allowed_formats: ['jpg', 'png', 'jpeg', 'webp'],
       resource_type: 'image',
-      // 🔥 Multiple image / imageUrls er unique public_id handle korar jonno
-      public_id: `${Date.now()}-${file.originalname.split('.')[0]}`
+      public_id: uniqueId,
     };
   },
 });
 
-const upload = multer({ storage: storage });
+const upload = multer({
+  storage: storage,
+  limits: {
+    fileSize: 50 * 1024 * 1024, // 50MB max per file
+  },
+});
 
 module.exports = { cloudinary, upload };
