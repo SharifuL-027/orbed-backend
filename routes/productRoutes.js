@@ -1,6 +1,6 @@
 const express = require('express');
 const { verifyToken } = require('../middleware/authMiddleware');
-const { upload } = require('../config/cloudinary'); // Cloudinary upload config import
+const { upload } = require('../config/cloudinary');
 const { 
   getProducts, 
   getProductsByCategory,
@@ -12,17 +12,23 @@ const {
 
 const router = express.Router();
 
+const productUpload = upload.fields([
+  { name: 'imageUrls', maxCount: 5 },
+  { name: 'pdf', maxCount: 1 }
+]);
+
 // GET all products (Public)
 router.get('/', getProducts);
 
 // GET products by category ID (Public)
 router.get('/category/:categoryId', getProductsByCategory);
 router.get('/:id', getProductById);
-// CREATE product (Protected) - Multiple images er jonno
-router.post('/', verifyToken, upload.array('imageUrls', 5), createProduct);
 
-// UPDATE product (Protected) - Multiple images er jonno
-router.put('/:id', verifyToken, upload.array('imageUrls', 5), updateProduct);
+// CREATE product (Protected) - Images + Datasheet PDF
+router.post('/', verifyToken, productUpload, createProduct);
+
+// UPDATE product (Protected) - Images + Datasheet PDF
+router.put('/:id', verifyToken, productUpload, updateProduct);
 
 // DELETE product (Protected)
 router.delete('/:id', verifyToken, deleteProduct);
