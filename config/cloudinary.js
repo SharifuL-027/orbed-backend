@@ -17,13 +17,12 @@ const storage = new CloudinaryStorage({
     const cleanBaseName = path.parse(file.originalname).name.replace(/[^a-zA-Z0-9-_]/g, '_');
     const uniqueId = `${Date.now()}-${Math.round(Math.random() * 1e5)}-${cleanBaseName}`;
 
-    // 1. Product Datasheet PDF (Browser-e direct open howar jonno resource_type: 'auto' + format: 'pdf')
+    // 1. Product Datasheet PDF (Always use 'raw' + .pdf extension in public_id)
     if (file.fieldname === 'pdf' && file.mimetype === 'application/pdf') {
       return {
         folder: 'orbed-energy/datasheets',
-        resource_type: 'auto',
-        format: 'pdf',
-        public_id: uniqueId,
+        resource_type: 'raw',
+        public_id: `${uniqueId}.pdf`,
       };
     }
 
